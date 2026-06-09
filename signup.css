@@ -1,0 +1,27 @@
+body{
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    height:100vh;
+    background:#f4f4f4;
+}
+
+.signup-container{
+    background:white;
+    padding:30px;
+    border-radius:10px;
+    width:350px;
+}
+
+.signup-container input{
+    width:100%;
+    padding:10px;
+    margin:10px 0;
+    box-sizing:border-box;
+}
+
+.signup-container button{
+    width:100%;
+    padding:10px;
+    margin-top:10px;
+}
