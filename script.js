@@ -8,7 +8,7 @@ const user = document.getElementById("user");
 
 if (
     localStorage.getItem("isLoggedIn")
-    !== "true"
+    == "true"
 ) {
 
     window.location.href ="login.html";
@@ -16,6 +16,7 @@ if (
 }
 
 addTaskBtn.addEventListener("click", () => {
+        loadDependencies();
     taskModal.style.display = "flex";
 });
 
@@ -43,6 +44,29 @@ const userdetails =
 
 user.textContent = userdetails ? userdetails.username : "User";
 
+function loadDependencies() {
+
+    const dependencySelect = document.getElementById("dependency");
+
+    dependencySelect.innerHTML = '<option value="">None</option>';
+
+    const tasks = document.querySelectorAll(".task-card");
+
+    tasks.forEach((task) => {
+
+        const taskTitle =  task.querySelector("h4").innerText;
+
+        const option = document.createElement("option");
+
+        option.value = taskTitle;
+        option.textContent = taskTitle;
+
+        dependencySelect.appendChild(option);
+
+    });
+
+}
+
 saveTaskBtn.addEventListener("click", () => {
 
     const title = document.getElementById("taskTitle").value;
@@ -50,6 +74,83 @@ saveTaskBtn.addEventListener("click", () => {
     const priority = document.getElementById("taskPriority").value;
     const dueDate = document.getElementById("taskDate").value;
     const status = document.getElementById("taskStatus").value;
+    const dependency = document.getElementById("dependency").value;
+if (
+    dependency !== "" &&
+    dependency.trim() === title.trim()
+) {
+
+    dependencyMessage.innerHTML = `
+<strong>Invalid Dependency</strong><br><br>
+A task cannot depend on itself.
+`;
+
+dependencyModal.style.display =
+"flex";
+
+return;
+
+}
+  
+    if (dependency !== "") {
+
+    const allTasks =
+        document.querySelectorAll(".task-card");
+
+    let dependencyTask = null;
+
+    allTasks.forEach((task) => {
+
+        const taskTitle =
+            task.querySelector("h4")
+            .innerText
+            .trim();
+
+        if (
+            taskTitle ===
+            dependency.trim()
+        ) {
+
+            dependencyTask = task;
+
+        }
+
+    });
+
+    if (dependencyTask) {
+
+        const dependencyStatus =
+            dependencyTask.getAttribute(
+                "data-status"
+            );
+
+        const statusOrder = {
+            todo: 1,
+            progress: 2,
+            review: 3,
+            completed: 4
+        };
+
+        if (
+            statusOrder[status] >
+            statusOrder[dependencyStatus]
+        ) {
+
+   dependencyMessage.innerHTML = `
+<strong>Dependency Rule Violated</strong><br><br>
+Task: <b>${dependency}</b><br>
+Current Status: <b>${dependencyStatus}</b><br><br>
+Please move the dependency task first.`;
+
+dependencyModal.style.display = "flex";
+
+return;
+        }
+
+    }
+
+} 
+
 
     if (
         title === "" ||
@@ -65,7 +166,8 @@ saveTaskBtn.addEventListener("click", () => {
         description,
         priority,
         dueDate,
-        status
+        status,
+        dependency
     );
 
     updateDashboard();
@@ -75,6 +177,7 @@ saveTaskBtn.addEventListener("click", () => {
     document.getElementById("taskTitle").value = "";
     document.getElementById("taskDescription").value = "";
     document.getElementById("taskDate").value = "";
+    document.getElementById("dependency").value = "";
 
     taskModal.style.display = "none";
 });
@@ -85,11 +188,11 @@ function createTask(
     description,
     priority,
     dueDate,
-    status
+    status,
+    dependency
 ) {
 
-    const taskCard =
-        document.createElement("div");
+    const taskCard =document.createElement("div");
 
     taskCard.classList.add("task-card");
 
@@ -111,6 +214,10 @@ function createTask(
 
     taskCard.setAttribute("data-status", status);
 
+    taskCard.setAttribute( "data-dependency",
+    dependency
+);
+
     taskCard.innerHTML = `
 
         <div class="task-menu">
@@ -120,6 +227,8 @@ function createTask(
         <h4>${title}</h4>
 
         <p>${description}</p>
+
+        <p class="dependency-text"> Depends On: ${dependency || "None"}</p>
 
         <div class="task-footer">
 
@@ -131,9 +240,7 @@ function createTask(
                 📅 ${dueDate}
             </span>
 
-        </div>
-
-    `;
+        </div>`;
 
     
 
@@ -198,29 +305,22 @@ function updateDashboard() {
 
   
 
-    document.getElementById("todoCount").innerText =
-        todo;
+    document.getElementById("todoCount").innerText = todo;
 
-    document.getElementById("progressCount").innerText =
-        progress;
+    document.getElementById("progressCount").innerText =  progress;
 
-    document.getElementById("reviewCount").innerText =
-        review;
+    document.getElementById("reviewCount").innerText = review;
 
-    document.getElementById("completedCount").innerText =
-        completed;
+    document.getElementById("completedCount").innerText = completed;
 
 
   
 
-    document.getElementById("totalTaskscount").innerText =
-        total;
+    document.getElementById("totalTaskscount").innerText = total;
 
-    document.getElementById("completedTaskscount").innerText =
-        completed;
+    document.getElementById("completedTaskscount").innerText = completed;
 
-    document.getElementById("pendingTaskscount").innerText =
-        pending;
+    document.getElementById("pendingTaskscount").innerText = pending;
 
 
    
@@ -240,19 +340,16 @@ updateDashboard();
 
 function applyFilters() {
 
-    const selectedStatus =
-        document.getElementById("statusFilter").value;
+    const selectedStatus = document.getElementById("statusFilter").value;
 
-    const selectedPriority =
-        document.getElementById("priorityFilter").value;
+    const selectedPriority = document.getElementById("priorityFilter").value;
 
     const searchText =
         document.getElementById("taskSearch")
         .value
         .toLowerCase();
 
-    const tasks =
-        document.querySelectorAll(".task-card");
+    const tasks = document.querySelectorAll(".task-card");
 
     tasks.forEach((task) => {
 
@@ -330,79 +427,132 @@ document.addEventListener("dragend", () => {
 columns.forEach((column) => {
 
     column.addEventListener("dragover", (e) => {
-
         e.preventDefault();
 
     });
 
-    column.addEventListener("drop", (e) => {
+ column.addEventListener("drop", (e) => {
 
-        e.preventDefault();
+    e.preventDefault();
 
-        if (!draggedTask) return;
+    if (!draggedTask) return;
 
-        column.appendChild(draggedTask);
+    const dependency =
+        draggedTask.getAttribute(
+            "data-dependency"
+        );
 
-        if (column.id === "todoTasks") {
+    const statusOrder = {
+        todo: 1,
+        progress: 2,
+        review: 3,
+        completed: 4
+    };
 
-            draggedTask.setAttribute(
-                "data-status",
-                "todo"
+    let targetStatus = "";
+
+    if (column.id === "todoTasks") {
+        targetStatus = "todo";
+    }
+
+    else if (column.id === "progressTasks") {
+        targetStatus = "progress";
+    }
+
+    else if (column.id === "reviewTasks") {
+        targetStatus = "review";
+    }
+
+    else if (column.id === "completedTasks") {
+        targetStatus = "completed";
+    }
+
+    if (dependency && dependency !== "") {
+
+        const allTasks =
+            document.querySelectorAll(
+                ".task-card"
             );
+
+        let dependencyTask = null;
+
+        allTasks.forEach((task) => {
+
+            const taskTitle =
+                task.querySelector("h4")
+                .innerText
+                .trim();
+
+            if (
+                taskTitle ===
+                dependency.trim()
+            ) {
+
+                dependencyTask = task;
+
+            }
+
+        });
+
+        if (dependencyTask) {
+
+            const dependencyStatus =
+                dependencyTask.getAttribute(
+                    "data-status"
+                );
+
+            if (
+                statusOrder[targetStatus] >
+                statusOrder[dependencyStatus]
+            ) {
+
+                dependencyMessage.innerHTML = ` Please move "${dependency}" first.`;
+
+                dependencyModal.style.display ="flex";
+
+return;
+
+            }
 
         }
 
-        else if (
-            column.id === "progressTasks"
-        ) {
+    }
 
-            draggedTask.setAttribute(
-                "data-status",
-                "progress"
-            );
+    column.appendChild(draggedTask);
 
-        }
+    draggedTask.setAttribute(
+        "data-status",
+        targetStatus
+    );
 
-        else if (
-            column.id === "reviewTasks"
-        ) {
+    updateDashboard();
 
-            draggedTask.setAttribute(
-                "data-status",
-                "review"
-            );
+    applyFilters();
 
-        }
-
-        else if (
-            column.id === "completedTasks"
-        ) {
-
-            draggedTask.setAttribute(
-                "data-status",
-                "completed"
-            );
-
-        }
-
-        updateDashboard();
-        applyFilters();
-    });
+});
 
 });
 
 
-const logoutBtn =
-    document.getElementById("logoutBtn");
+const logoutBtn = document.getElementById("logoutBtn");
 
-const logoutModal =
-    document.getElementById("logoutModal");
+const logoutModal = document.getElementById("logoutModal");
 
-const cancelLogout =
-    document.getElementById("cancelLogout");
+const dependencyModal = document.getElementById("dependencyModal");
 
-const confirmLogout =
-    document.getElementById("confirmLogout");
+const dependencyMessage = document.getElementById("dependencyMessage");
+
+const closeDependencyModal = document.getElementById( "closeDependencyModal");
+
+    closeDependencyModal.addEventListener("click",() => {
+         dependencyModal.style.display = "none";
+
+    }
+);
+
+const cancelLogout = document.getElementById("cancelLogout");
+
+const confirmLogout = document.getElementById("confirmLogout");
 
 logoutBtn.addEventListener("click", () => {
 
@@ -426,23 +576,17 @@ confirmLogout.addEventListener("click", () => {
 
 function sendEmail() {
 
-    const title =
-        document.getElementById("taskTitle").value;
+    const title = document.getElementById("taskTitle").value;
 
-    const description =
-        document.getElementById("taskDescription").value;
+    const description = document.getElementById("taskDescription").value;
 
-    const priority =
-        document.getElementById("taskPriority").value;
+    const priority = document.getElementById("taskPriority").value;
 
-    const dueDate =
-        document.getElementById("taskDate").value;
+    const dueDate = document.getElementById("taskDate").value;
 
-    const status =
-        document.getElementById("taskStatus").value;
+    const status = document.getElementById("taskStatus").value;
 
-    const email =
-        document.getElementById("email").value;
+    const email = document.getElementById("email").value;
 
     if (
         !title ||
